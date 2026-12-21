@@ -4,23 +4,23 @@
 [hidden]{display:none!important}*{box-sizing:border-box}body{margin:0;background:#10191d;color:#edf9f8;font:16px/1.5 system-ui,sans-serif}header{padding:18px max(20px,calc((100vw - 920px)/2));border-bottom:1px solid #294248;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.brand{font-weight:850;letter-spacing:.06em}.brand span,a{color:#50e0cd}main{max-width:920px;margin:0 auto;padding:24px 18px}h1{font-size:1.8rem;margin:0 0 12px}h2{font-size:1.25rem;margin:0 0 14px}.panel{background:#1a292e;border:1px solid #345055;border-radius:18px;padding:22px;margin:16px 0}.notice{background:#23363a;border:1px solid #49747a;border-radius:12px;padding:12px 16px;color:#d7efec}label{display:block;font-weight:700;margin:14px 0 6px}input,select,button{font:inherit;border-radius:10px;padding:12px}input,select{width:100%;background:#10191d;border:1px solid #638184;color:white}button{cursor:pointer;background:#50e0cd;color:#102225;border:0;font-weight:750;margin-top:14px}button:disabled{opacity:.55;cursor:wait}button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid white;outline-offset:3px}.ghost{background:#243b40;color:#f4ffff}.muted{color:#bbcece}.login{max-width:440px;margin:20px auto}ul{list-style:none;padding:0;margin:0}li{padding:12px 2px;border-bottom:1px solid #345055}li:last-child{border:0}.row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.row button{margin:0}#status{min-height:24px;overflow-wrap:anywhere}.error{color:#ffb8b8}.count{color:#50e0cd;font-weight:700}
 </style></head><body>
 <header><div class="brand">⬡ MATH <span>QUEST</span></div><a href="./index.html">Back to demo</a></header>
-<main><h1>Teacher Portal — cloud test</h1><p class="notice">Development test. Use fictional accounts and fictional students only. You can create fictional classes and enroll existing authorized fictional students. Practice results and assignments are not connected yet.</p>
+<main><h1>Teacher Portal — cloud test</h1><p class="notice">Development test. Use fictional accounts and fictional students only. You can create fictional classes and fictional student accounts, and enroll students you already teach. Practice results and assignments are not connected yet.</p>
 <p id="status" role="status" aria-live="polite">Loading sign-in…</p>
 <section id="signInPanel" class="panel login"><h2>Teacher sign-in</h2><form id="login"><label for="email">Email address</label><input id="email" type="email" required autocomplete="username"><label for="password">Password</label><input id="password" type="password" required autocomplete="current-password"><button id="submit" disabled>Sign in</button></form></section>
 <section id="dashboard" hidden><div class="panel row"><div><h2 id="welcome">Teacher dashboard</h2><p class="muted">Connected to Supabase</p></div><button class="ghost" id="logout">Sign out</button></div>
 <div class="panel"><h2>My classes</h2><label for="classes">Choose a class</label><select id="classes"><option value="">Choose a class</option></select><button id="refresh" class="ghost">Refresh classes</button></div>
 <div class="panel"><h2>Create a class</h2><form id="createClass"><label for="className">Class name</label><input id="className" maxlength="100" required placeholder="Example: Test Math Resource 2" autocomplete="off"><button id="createButton" type="submit">Create class</button><p id="createStatus" class="muted" role="status" aria-live="polite"></p></form></div>
-<div class="panel"><div class="row"><h2>Class roster</h2><span id="count" class="count"></span></div><p id="rosterStatus" class="muted">Choose a class to see its students.</p><ul id="roster"></ul><form id="enrollForm" hidden><h2 style="margin-top:22px">Add existing student</h2><p class="muted" id="enrollHelp">Choose a student you already teach.</p><label for="studentToAdd">Student</label><select id="studentToAdd" required disabled><option value="">Choose a student</option></select><button id="enrollButton" type="submit" disabled>Add student to class</button><p id="enrollStatus" role="status" aria-live="polite"></p></form></div></section>
+<div class="panel"><div class="row"><h2>Class roster</h2><span id="count" class="count"></span></div><p id="rosterStatus" class="muted">Choose a class to see its students.</p><ul id="roster"></ul><form id="enrollForm" hidden><h2 style="margin-top:22px">Add existing student</h2><p class="muted" id="enrollHelp">Choose a student you already teach.</p><label for="studentToAdd">Student</label><select id="studentToAdd" required disabled><option value="">Choose a student</option></select><button id="enrollButton" type="submit" disabled>Add student to class</button><p id="enrollStatus" role="status" aria-live="polite"></p></form><form id="newStudentForm" hidden><h2 style="margin-top:22px">Create new student</h2><p class="muted">Creates a fictional login and enrolls it in the selected class.</p><label for="newStudentName">Student display name</label><input id="newStudentName" required maxlength="100" autocomplete="off" placeholder="Test Student 2"><label for="newStudentUser">Username</label><input id="newStudentUser" required minlength="3" maxlength="30" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="teststudent2"><p class="muted">3–30 letters, numbers, underscores or hyphens. Start with a letter or number.</p><label for="newStudentPass">Initial password</label><input id="newStudentPass" type="password" required minlength="12" maxlength="64" autocomplete="new-password"><p class="muted">12–64 printable characters. Keep this password private; it is not shown again.</p><button type="submit" id="newStudentButton">Create student</button><p id="newStudentStatus" role="status" aria-live="polite"></p></form></div></section>
 </main>
 <script type="module">
 const $=id=>document.getElementById(id);
-let client=null, generation=0, authorized=false, teacherId=null, authEpoch=0, creating=false, enrolling=false, knownClasses=new Map(), eligibleStudents=new Map();
+let client=null, generation=0, authorized=false, teacherId=null, authEpoch=0, creating=false, enrolling=false, creatingStudent=false, knownClasses=new Map(), eligibleStudents=new Map();
 const announce=(msg,error=false)=>{$('status').textContent=msg;$('status').classList.toggle('error',error);};
 function resetRoster(message='Choose a class to see its students.'){
-  $('roster').replaceChildren();$('count').textContent='';$('rosterStatus').textContent=message;eligibleStudents.clear();$('enrollForm').hidden=true;$('enrollStatus').textContent='';$('enrollHelp').textContent='Choose a student you already teach.';$('studentToAdd').replaceChildren(new Option('Choose a student',''));$('studentToAdd').disabled=true;$('enrollButton').disabled=true;
+  $('roster').replaceChildren();$('count').textContent='';$('rosterStatus').textContent=message;eligibleStudents.clear();$('enrollForm').hidden=true;$('enrollStatus').textContent='';$('enrollHelp').textContent='Choose a student you already teach.';$('studentToAdd').replaceChildren(new Option('Choose a student',''));$('studentToAdd').disabled=true;$('enrollButton').disabled=true;$('newStudentForm').hidden=true;$('newStudentForm').reset();$('newStudentName').disabled=creatingStudent;$('newStudentUser').disabled=creatingStudent;$('newStudentPass').disabled=creatingStudent;$('newStudentStatus').textContent='';$('newStudentButton').disabled=creatingStudent;
 }
 function clearDashboard(){
-  authorized=false;teacherId=null;authEpoch++;creating=false;enrolling=false;generation++;$('createClass').reset();$('createStatus').textContent='';$('createButton').disabled=false;$('className').disabled=false;knownClasses.clear();$('classes').replaceChildren(new Option('Choose a class',''));resetRoster();$('dashboard').hidden=true;$('signInPanel').hidden=false;$('welcome').textContent='Teacher dashboard';
+  authorized=false;teacherId=null;authEpoch++;creating=false;enrolling=false;creatingStudent=false;generation++;$('createClass').reset();$('createStatus').textContent='';$('createButton').disabled=false;$('className').disabled=false;knownClasses.clear();$('classes').replaceChildren(new Option('Choose a class',''));resetRoster();$('dashboard').hidden=true;$('signInPanel').hidden=false;$('welcome').textContent='Teacher dashboard';
 }
 async function signOut(message='Signed out.'){
   clearDashboard();$('login').reset();try{if(client){const {error}=await client.auth.signOut({scope:'local'});if(error){announce('Signed out of this page. Server sign-out could not be confirmed.',true);return;}}announce(message);}catch{announce('Signed out of this page. Server sign-out could not be confirmed.',true);}
@@ -48,13 +48,14 @@ async function loadRoster(){
     const visible=profiles.length;$('count').textContent=visible+' student'+(visible===1?'':'s');
     $('rosterStatus').textContent=!ids.length?'No students enrolled in this class.':visible===ids.length?'Roster loaded.':'Some enrolled student names are not visible. Check the authorized profile-read policy.';
     if(knownClasses.get(id)===teacherId){
+      $('newStudentForm').hidden=false;$('newStudentButton').disabled=creatingStudent;
       $('enrollForm').hidden=false;$('enrollHelp').textContent='Loading students you already teach…';
       const result=await client.from('profiles').select('id,display_name').eq('role','student').order('display_name').order('id');
       if(version!==generation||!authorized)return null;
       if(result.error){$('enrollHelp').textContent='Unable to load eligible students. Refresh and try again.';return new Set(ids);}
       for(const row of result.data||[]){if(!ids.includes(row.id)){eligibleStudents.set(row.id,row.display_name||'Unnamed student');$('studentToAdd').add(new Option(row.display_name||'Unnamed student',row.id));}}
       $('enrollHelp').textContent=eligibleStudents.size?'Choose a student you already teach.':'No other authorized students are available to add.';
-      $('studentToAdd').disabled=!eligibleStudents.size||enrolling;$('enrollButton').disabled=!eligibleStudents.size||enrolling;
+      $('studentToAdd').disabled=!eligibleStudents.size||enrolling||creatingStudent;$('enrollButton').disabled=!eligibleStudents.size||enrolling||creatingStudent;
     }
     return new Set(ids);
   }catch{if(version===generation&&authorized)resetRoster('Unable to read this roster. Check permissions or try again.');return null;}
@@ -73,7 +74,7 @@ $('logout').addEventListener('click',async()=>{ $('logout').disabled=true;$('sub
 $('classes').addEventListener('change',loadRoster);$('refresh').addEventListener('click',()=>loadClasses());
 function classMessage(message,error=false){$('createStatus').textContent=message;$('createStatus').classList.toggle('error',error);}
 $('createClass').addEventListener('submit',async e=>{
-  e.preventDefault();if(!authorized||!teacherId||creating||enrolling)return;
+  e.preventDefault();if(!authorized||!teacherId||creating||enrolling||creatingStudent)return;
   const name=$('className').value.trim();if(!name||name.length>100){classMessage('Enter a class name between 1 and 100 characters.',true);return;}
   const epoch=authEpoch,owner=teacherId;creating=true;$('createButton').disabled=true;$('className').disabled=true;classMessage('Creating class…');
   try{
@@ -89,7 +90,7 @@ $('createClass').addEventListener('submit',async e=>{
 });
 function enrollMessage(message,error=false){$('enrollStatus').textContent=message;$('enrollStatus').classList.toggle('error',error);}
 $('enrollForm').addEventListener('submit',async e=>{
-  e.preventDefault();if(!authorized||!teacherId||enrolling||creating)return;
+  e.preventDefault();if(!authorized||!teacherId||enrolling||creating||creatingStudent)return;
   const classId=$('classes').value,studentId=$('studentToAdd').value;
   if(knownClasses.get(classId)!==teacherId||!eligibleStudents.has(studentId)){enrollMessage('Choose an eligible student and a class you own.',true);return;}
   const studentName=eligibleStudents.get(studentId),epoch=authEpoch;
@@ -102,6 +103,30 @@ $('enrollForm').addEventListener('submit',async e=>{
     if(epoch===authEpoch&&authorized&&$('classes').value===classId){enrollMessage(verified?.has(studentId)?studentName+' has been added to this class.':'Supabase accepted the enrollment, but the roster could not confirm it yet. Refresh before retrying.');}
   }catch{if(epoch===authEpoch&&authorized)enrollMessage('Enrollment could not be confirmed. Refresh before retrying.',true);}
   finally{if(epoch===authEpoch&&authorized){enrolling=false;$('classes').disabled=false;$('refresh').disabled=false;$('createButton').disabled=false;$('studentToAdd').disabled=!eligibleStudents.size;$('enrollButton').disabled=!eligibleStudents.size;}}
+});
+function newStudentMessage(message,error=false){$('newStudentStatus').textContent=message;$('newStudentStatus').classList.toggle('error',error);}
+$('newStudentForm').addEventListener('submit',async e=>{
+  e.preventDefault();if(!authorized||!teacherId||creatingStudent||creating||enrolling)return;
+  const classId=$('classes').value, epoch=authEpoch;
+  const displayName=$('newStudentName').value.trim(), username=$('newStudentUser').value.trim().toLowerCase(), password=$('newStudentPass').value;
+  if(knownClasses.get(classId)!==teacherId){newStudentMessage('Choose a class you own.',true);return;}
+  if(!displayName||displayName.length>100||!/^[a-z0-9][a-z0-9_-]{2,29}$/.test(username)||!/^[\x20-\x7e]{12,64}$/.test(password)){newStudentMessage('Check the student name, username and password requirements.',true);return;}
+  creatingStudent=true;$('newStudentButton').disabled=true;$('classes').disabled=true;$('refresh').disabled=true;$('createButton').disabled=true;$('enrollButton').disabled=true;$('studentToAdd').disabled=true;$('newStudentName').disabled=true;$('newStudentUser').disabled=true;$('newStudentPass').value='';$('newStudentPass').disabled=true;newStudentMessage('Creating student account…');
+  try{
+    const {data,error}=await client.functions.invoke('create-student',{body:{display_name:displayName,username,password,class_id:classId}});
+    if(epoch!==authEpoch||!authorized)return;
+    if(error||!data?.student_id){
+      let msg='Account creation could not be confirmed. Check the roster before retrying.';
+      try{if(error?.context?.json){const body=await error.context.json();if(typeof body?.error==='string')msg=body.error;}}catch{}
+      if(epoch===authEpoch&&authorized)newStudentMessage(msg,true);return;
+    }
+    const studentId=data.student_id;
+    const verified=await loadRoster();
+    if(epoch!==authEpoch||!authorized||$('classes').value!==classId)return;
+    if(verified?.has(studentId)){newStudentMessage('Created '+displayName+'. Username: '+username+'.');announce('Student account created and enrollment confirmed.');}
+    else{announce('Student account creation was accepted, but enrollment could not be verified. Refresh the class before retrying.',true);}
+  }catch{if(epoch===authEpoch&&authorized)newStudentMessage('Account creation could not be confirmed. Check the roster before retrying.',true);}
+  finally{if(epoch===authEpoch&&authorized){creatingStudent=false;$('newStudentButton').disabled=false;$('classes').disabled=false;$('refresh').disabled=false;$('createButton').disabled=false;$('studentToAdd').disabled=!eligibleStudents.size;$('enrollButton').disabled=!eligibleStudents.size;$('newStudentName').disabled=false;$('newStudentUser').disabled=false;$('newStudentPass').disabled=false;}}
 });
 try{
   const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
