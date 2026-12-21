@@ -65,12 +65,13 @@ $('createClass').addEventListener('submit',async e=>{
   const name=$('className').value.trim();if(!name||name.length>100){classMessage('Enter a class name between 1 and 100 characters.',true);return;}
   const epoch=authEpoch,owner=teacherId;creating=true;$('createButton').disabled=true;$('className').disabled=true;classMessage('Creating class…');
   try{
-    const {data,error}=await client.from('classes').insert({id:crypto.randomUUID(),name,owner_id:owner}).select('id,name').single();
+    const id=crypto.randomUUID();
+    const {error}=await client.from('classes').insert({id,name,owner_id:owner});
     if(epoch!==authEpoch||!authorized)return;
-    if(error||!data?.id){classMessage('Class creation could not be confirmed. Refresh your classes before retrying.'+(error?.code?' (Code: '+error.code+')':''),true);return;}
-    $('className').value='';classMessage('Created '+data.name+'.');
-    const selected=await loadClasses(data.id);
-    if(epoch===authEpoch&&authorized)classMessage(selected?'Created '+data.name+'. It is now selected.':'Created '+data.name+'. Refresh your classes to see it.');
+    if(error){classMessage('Class creation could not be confirmed. Refresh your classes before retrying.'+(error.code?' (Code: '+error.code+')':'')+(error.message?' '+error.message:''),true);return;}
+    $('className').value='';classMessage('Class saved. Checking the class list…');
+    const selected=await loadClasses(id);
+    if(epoch===authEpoch&&authorized)classMessage(selected?'Created '+name+'. It is now selected.':'Supabase accepted the class creation, but the class list could not confirm it yet. Refresh your classes before retrying.');
   }catch{if(epoch===authEpoch&&authorized)classMessage('Class creation could not be confirmed. Refresh your classes before retrying.',true);}
   finally{if(epoch===authEpoch&&authorized){creating=false;$('createButton').disabled=false;$('className').disabled=false;}}
 });
