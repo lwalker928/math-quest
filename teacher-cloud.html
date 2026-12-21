@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Math Quest | Teacher cloud test</title>
+<style>
+[hidden]{display:none!important}*{box-sizing:border-box}body{margin:0;background:#10191d;color:#edf9f8;font:16px/1.5 system-ui,sans-serif}header{padding:18px max(20px,calc((100vw - 920px)/2));border-bottom:1px solid #294248;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.brand{font-weight:850;letter-spacing:.06em}.brand span,a{color:#50e0cd}main{max-width:920px;margin:0 auto;padding:24px 18px}h1{font-size:1.8rem;margin:0 0 12px}h2{font-size:1.25rem;margin:0 0 14px}.panel{background:#1a292e;border:1px solid #345055;border-radius:18px;padding:22px;margin:16px 0}.notice{background:#23363a;border:1px solid #49747a;border-radius:12px;padding:12px 16px;color:#d7efec}label{display:block;font-weight:700;margin:14px 0 6px}input,select,button{font:inherit;border-radius:10px;padding:12px}input,select{width:100%;background:#10191d;border:1px solid #638184;color:white}button{cursor:pointer;background:#50e0cd;color:#102225;border:0;font-weight:750;margin-top:14px}button:disabled{opacity:.55;cursor:wait}button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid white;outline-offset:3px}.ghost{background:#243b40;color:#f4ffff}.muted{color:#bbcece}.login{max-width:440px;margin:20px auto}ul{list-style:none;padding:0;margin:0}li{padding:12px 2px;border-bottom:1px solid #345055}li:last-child{border:0}.row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.row button{margin:0}#status{min-height:24px;overflow-wrap:anywhere}.error{color:#ffb8b8}.count{color:#50e0cd;font-weight:700}
+</style></head><body>
+<header><div class="brand">⬡ MATH <span>QUEST</span></div><a href="./index.html">Back to demo</a></header>
+<main><h1>Teacher Portal — cloud test</h1><p class="notice">Development test. Use fictional accounts and fictional students only. This page reads cloud classes and rosters; it does not save practice results or change assignments.</p>
+<p id="status" role="status" aria-live="polite">Loading sign-in…</p>
+<section id="signInPanel" class="panel login"><h2>Teacher sign-in</h2><form id="login"><label for="email">Email address</label><input id="email" type="email" required autocomplete="username"><label for="password">Password</label><input id="password" type="password" required autocomplete="current-password"><button id="submit" disabled>Sign in</button></form></section>
+<section id="dashboard" hidden><div class="panel row"><div><h2 id="welcome">Teacher dashboard</h2><p class="muted">Connected to Supabase</p></div><button class="ghost" id="logout">Sign out</button></div>
+<div class="panel"><h2>My classes</h2><label for="classes">Choose a class</label><select id="classes"><option value="">Choose a class</option></select><button id="refresh" class="ghost">Refresh classes</button></div>
+<div class="panel"><div class="row"><h2>Class roster</h2><span id="count" class="count"></span></div><p id="rosterStatus" class="muted">Choose a class to see its students.</p><ul id="roster"></ul></div></section>
+</main>
+<script type="module">
+const $=id=>document.getElementById(id);
+let client=null, generation=0, authorized=false, knownClasses=new Set();
+const announce=(msg,error=false)=>{$('status').textContent=msg;$('status').classList.toggle('error',error);};
+function resetRoster(message='Choose a class to see its students.'){
+  $('roster').replaceChildren();$('count').textContent='';$('rosterStatus').textContent=message;
+}
+function clearDashboard(){
+  authorized=false;generation++;knownClasses.clear();$('classes').replaceChildren(new Option('Choose a class',''));resetRoster();$('dashboard').hidden=true;$('signInPanel').hidden=false;$('welcome').textContent='Teacher dashboard';
+}
+async function signOut(message='Signed out.'){
+  clearDashboard();$('login').reset();try{if(client){const {error}=await client.auth.signOut({scope:'local'});if(error){announce('Signed out of this page. Server sign-out could not be confirmed.',true);return;}}announce(message);}catch{announce('Signed out of this page. Server sign-out could not be confirmed.',true);}
+}
+async function loadClasses(){
+  if(!authorized)return;const version=++generation;knownClasses.clear();$('classes').replaceChildren(new Option('Choose a class',''));resetRoster('Loading classes…');$('refresh').disabled=true;$('classes').disabled=true;
+  try{
+    const {data,error}=await client.from('classes').select('id,name').order('name').order('id');if(error)throw error;if(version!==generation||!authorized)return;
+    for(const row of data||[]){knownClasses.add(row.id);$('classes').add(new Option(row.name||'Unnamed class',row.id));}
+    resetRoster(data?.length?'Choose a class to see its students.':'No authorized classes were found.');announce(data?.length?'Classes loaded.':'Signed in. No classes are assigned to this account.');
+  }catch{if(version===generation&&authorized){resetRoster('Classes could not be loaded.');announce('Unable to load classes. Check permissions or try again.',true);}}
+  finally{if(version===generation&&authorized){$('refresh').disabled=false;$('classes').disabled=false;}}
+}
+async function loadRoster(){
+  if(!authorized)return;const version=++generation,id=$('classes').value;resetRoster();if(!id||!knownClasses.has(id))return;
+  resetRoster('Loading roster…');
+  try{
+    const {data:enrollments,error}=await client.from('class_students').select('student_id').eq('class_id',id);if(error)throw error;if(version!==generation||!authorized)return;
+    const ids=[...new Set((enrollments||[]).map(row=>row.student_id))];if(!ids.length){resetRoster('No students enrolled in this class.');$('count').textContent='0 students';return;}
+    const {data:profiles,error:profileError}=await client.from('profiles').select('id,display_name').in('id',ids).eq('role','student').order('display_name').order('id');if(profileError)throw profileError;if(version!==generation||!authorized)return;
+    for(const row of profiles||[]){const li=document.createElement('li');li.textContent=row.display_name||'Unnamed student';$('roster').append(li);}
+    const visible=profiles?.length||0;$('count').textContent=visible+' student'+(visible===1?'':'s');
+    $('rosterStatus').textContent=visible===ids.length?'Roster loaded.':'Some enrolled student names are not visible. Check the authorized profile-read policy.';
+  }catch{if(version===generation&&authorized)resetRoster('Unable to read this roster. Check permissions or try again.');}
+}
+$('login').addEventListener('submit',async e=>{
+  e.preventDefault();if(!client||authorized)return;$('submit').disabled=true;announce('Signing in…');
+  try{
+    const email=$('email').value.trim(),password=$('password').value;$('password').value='';
+    const {data,error}=await client.auth.signInWithPassword({email,password});if(error||!data?.user)throw new Error('Sign-in failed. Check your email and password.');
+    const {data:profile,error:profileError}=await client.from('profiles').select('display_name,role').eq('id',data.user.id).single();
+    if(profileError||profile?.role!=='teacher')throw new Error('A teacher account with a verified teacher profile is required.');
+    authorized=true;$('welcome').textContent='Welcome, '+(profile.display_name||'Teacher');$('signInPanel').hidden=true;$('dashboard').hidden=false;await loadClasses();
+  }catch(e){await signOut();announce(e.message||'Sign-in failed.',true);}finally{$('submit').disabled=false;}
+});
+$('logout').addEventListener('click',async()=>{ $('logout').disabled=true;try{await signOut();}finally{$('logout').disabled=false;$('refresh').disabled=false;$('classes').disabled=false;}});
+$('classes').addEventListener('change',loadRoster);$('refresh').addEventListener('click',loadClasses);
+try{
+  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
+  client=createClient('https://swjzzzmghgjwqmqwilii.supabase.co','sb_publishable_AW5UMo4hv8uOxbpCrV_JVQ_IzUuQhlU',{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+  client.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'&&authorized){clearDashboard();announce('Session ended. Please sign in again.');}});
+  $('submit').disabled=false;announce('Ready to sign in.');
+}catch{announce('Unable to load sign-in. Check your internet connection and reload.',true);}
+</script></body></html>
